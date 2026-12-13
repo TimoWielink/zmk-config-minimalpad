@@ -7,7 +7,9 @@
  * as a profile layer with no binding of its own, or else the clockwise and
  * counter-clockwise values the keymap gives this binding. A value taps a key,
  * scrolls, or steps the underglow, with the modifiers it names
- * (host-protocol.md, "Dial values").
+ * (host-protocol.md, "Dial values"). Which way a turn went is the encoder's word
+ * for it, or the opposite when the pad is set to flip its dial
+ * (mp_host_dial_flipped()).
  *
  * Threading: ZMK raises sensor events on the system work queue, the queue the
  * host core runs on, so a layer's dial cannot change under a turn.
@@ -188,7 +190,9 @@ static int host_dial_process(struct zmk_behavior_binding *binding,
         return ZMK_BEHAVIOR_TRANSPARENT;
     }
 
-    const bool clockwise = steps > 0;
+    // An encoder with A and B the other way round reports every turn backwards. Put right here,
+    // before a layer's dial is looked up, so it holds for every layer and every kind of value.
+    const bool clockwise = (steps > 0) != mp_host_dial_flipped();
     steps = abs(steps);
 
     uint32_t value;

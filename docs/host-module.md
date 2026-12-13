@@ -1,6 +1,6 @@
 # MinimalPad host module
 
-A small addition to the pad's firmware for MinimalPad Studio for Mac. The Bluetooth channel and Profile switching have run on a pad. Firmware 0.3.0 adds USB Profile control; that new route and Profile colour still need their physical-pad check after flashing. Firmware 0.4.0 adds the Bluetooth device to the pad's state report, which needs the same check. Firmware 0.5.0 adds the Mac action key, which tells Studio when it goes down or up so Studio can open an app. Firmware 0.6.0 gives every layer a dial Studio can set and the pad keeps (`SET_DIAL`, `GET_DIAL`): `&host_dial` taps a key, scrolls or steps the underglow. Firmware 0.7.0 lets Studio read and set the pad's own lighting, which the pad keeps: on or off, colour, brightness, effect and speed (`GET_LIGHTING`, `SET_LIGHTING`). Firmware 0.8.0 lets Studio give every layer above Default a light and every key on every layer one of its own, which the pad keeps and draws over its own lighting (`SET_LAYER_LIGHT`, `SET_KEY_LIGHT`, announced by `GET_FEATURES`). Firmware 0.9.0 lets a profile have several layers that the pad switches between by itself (`SWITCH_PROFILE`, the `&profile_layer` key, announced by `GET_FEATURES`), and saves a layer's dial the way it saves lights, after the settings have loaded, instead of from its command handler.
+A small addition to the pad's firmware for MinimalPad Studio for Mac. The Bluetooth channel and Profile switching have run on a pad. Firmware 0.3.0 adds USB Profile control; that new route and Profile colour still need their physical-pad check after flashing. Firmware 0.4.0 adds the Bluetooth device to the pad's state report, which needs the same check. Firmware 0.5.0 adds the Mac action key, which tells Studio when it goes down or up so Studio can open an app. Firmware 0.6.0 gives every layer a dial Studio can set and the pad keeps (`SET_DIAL`, `GET_DIAL`): `&host_dial` taps a key, scrolls or steps the underglow. Firmware 0.7.0 lets Studio read and set the pad's own lighting, which the pad keeps: on or off, colour, brightness, effect and speed (`GET_LIGHTING`, `SET_LIGHTING`). Firmware 0.8.0 lets Studio give every layer above Default a light and every key on every layer one of its own, which the pad keeps and draws over its own lighting (`SET_LAYER_LIGHT`, `SET_KEY_LIGHT`, announced by `GET_FEATURES`). Firmware 0.9.0 lets a profile have several layers that the pad switches between by itself (`SWITCH_PROFILE`, the `&profile_layer` key, announced by `GET_FEATURES`), and saves a layer's dial the way it saves lights, after the settings have loaded, instead of from its command handler. Firmware 0.10.0 lets Studio flip the direction of the whole dial, for an encoder wired the other way round (`SET_DIAL_DIRECTION`, announced by `GET_FEATURES`).
 
 ## What it does
 
@@ -33,7 +33,7 @@ Without Studio running, nothing changes: the pad behaves exactly as its keymap s
 | `src/behaviors/mac_action.c` | The `&mac_action` key: sends `ACTION_EVENT` when it goes down or up, and does nothing else |
 | `dts/bindings/behaviors/minimalpad,behavior-mac-action.yaml` | Tells the keymap and ZMK Studio what `&mac_action` is and that it takes one number |
 | `src/behaviors/host_dial.c` | `&host_dial`, the dial on Default and Connections & LEDs: taps a key, scrolls or steps the underglow, with modifiers, as its layer's dial value says |
-| `src/host/dial.c` | Each layer's dial: `SET_DIAL` and `GET_DIAL`, saving values in the pad's settings 2 seconds after the last change, and which value a turn gets |
+| `src/host/dial.c` | Each layer's dial: `SET_DIAL` and `GET_DIAL`, saving values in the pad's settings 2 seconds after the last change, and which value a turn gets. Also the dial's direction: `SET_DIAL_DIRECTION` and `GET_DIAL_DIRECTION` |
 | `src/host/lighting.c` | The pad's own lighting: `GET_LIGHTING` and `SET_LIGHTING`, reporting changes made on the pad, the speed count, and saving colours |
 | `src/host/lights.c` | Each layer's and key's light: `SET_LAYER_LIGHT`, `GET_LAYER_LIGHT`, `SHOW_PAD_LIGHTING`, `SET_KEY_LIGHT` and `GET_KEY_LIGHTS`, saving them in the pad's settings, which light a key shows, and when the pad shows its own lighting instead |
 | `src/host/profile_layers.c` | `SWITCH_PROFILE`, the layers of the profile the pad holds (its group), and the swap and the holds that `&profile_layer` makes |
@@ -73,8 +73,9 @@ That version byte is frozen at `0x01` and will not change: raising it would make
 | `GET_STATE`: what are you doing? | `ACTION_EVENT`: a Mac action key went down or up, for Studio to act on |
 | `ENTER_BOOTLOADER`: reboot into flash mode, guarded by a magic number | `KEY_EVENT`, `DIAL_EVENT`: reserved for later |
 | `SET_DIAL`, `GET_DIAL`: one layer's dial, kept on the pad | `DIAL_STATE`: one layer's dial, and where it comes from |
+| `SET_DIAL_DIRECTION`, `GET_DIAL_DIRECTION`: whether the whole dial is flipped, kept on the pad | `DIAL_DIRECTION_STATE`: whether the dial is flipped |
 | `GET_LIGHTING`, `SET_LIGHTING`: the pad's own lighting, kept on the pad | `LIGHTING_STATE`: the pad's own lighting, and whether it is resting |
-| `GET_FEATURES`: which features does this pad have? The host core answers, on every build | `FEATURES`: a bitmap of features: profile layers, layer lights, key lights |
+| `GET_FEATURES`: which features does this pad have? The host core answers, on every build | `FEATURES`: a bitmap of features: profile layers, layer lights, key lights, dial direction |
 | `SET_LAYER_LIGHT`, `GET_LAYER_LIGHT`: a layer's light, kept on the pad | `LAYER_LIGHT_STATE`: a layer's light |
 | `SET_KEY_LIGHT`, `GET_KEY_LIGHTS`: the lights of keys on a layer, kept on the pad | `KEY_LIGHTS_STATE`: the lights of up to three keys |
 | `SHOW_PAD_LIGHTING`: show the pad's own lighting for some seconds | None: the lights are the answer |
@@ -322,16 +323,17 @@ Firmware 0.8.0 lets a host give every layer above Default a light, and every key
 
 ### Features
 
-`HELLO_ACK` has no capability bit left to give, so bit 7 announces `GET_FEATURES` instead, and `FEATURES` is a bitmap of up to 128 features: bit n is bit n mod 8 of byte n / 8. A pad sends as many bytes as its highest feature needs, so a feature past the end of the payload is one the pad does not have. This firmware sends one byte, `0x07`.
+`HELLO_ACK` has no capability bit left to give, so bit 7 announces `GET_FEATURES` instead, and `FEATURES` is a bitmap of up to 128 features: bit n is bit n mod 8 of byte n / 8. A pad sends as many bytes as its highest feature needs, so a feature past the end of the payload is one the pad does not have. This firmware sends one byte, `0x0F`.
 
 | Feature | Name | Commands and events | Built with |
 | --- | --- | --- | --- |
 | 0 | Profile layers | `SWITCH_PROFILE`, the `&profile_layer` key and `STATE`'s `change` byte ([Profile layers](#profile-layers)) | `CONFIG_MINIMALPAD_PROFILE_LAYERS` and `CONFIG_MINIMALPAD_PROFILE_LAYER_BEHAVIOR` |
 | 1 | Layer lights | `SET_LAYER_LIGHT`, `GET_LAYER_LIGHT`, `LAYER_LIGHT_STATE`, `SHOW_PAD_LIGHTING` | `CONFIG_MINIMALPAD_HOST_LIGHTS` |
 | 2 | Key lights | `SET_KEY_LIGHT`, `GET_KEY_LIGHTS`, `KEY_LIGHTS_STATE` | `CONFIG_MINIMALPAD_HOST_LIGHTS` |
-| 3-127 | | Reserved | |
+| 3 | Dial direction | `GET_DIAL_DIRECTION`, `SET_DIAL_DIRECTION`, `DIAL_DIRECTION_STATE` ([Dial direction](#dial-direction)) | `CONFIG_MINIMALPAD_HOST_DIAL` |
+| 4-127 | | Reserved | |
 
-The host core answers `GET_FEATURES` and sets `MP_CAP_FEATURES` in `HELLO_ACK`, on every build. They do not depend on the lights, so a build with `CONFIG_MINIMALPAD_HOST_LIGHTS=n` still announces features and answers with only the bits it has: `0x01`, with profile layers on. A build with neither answers with one byte, `0x00`, so a host can tell "no features" from a pad that does not know the question. Bit 0 promises the `&profile_layer` key as well as `SWITCH_PROFILE`, so a build with `CONFIG_MINIMALPAD_PROFILE_LAYER_BEHAVIOR=n` leaves it clear, though it still handles `SWITCH_PROFILE`.
+The host core answers `GET_FEATURES` and sets `MP_CAP_FEATURES` in `HELLO_ACK`, on every build. They do not depend on the lights, so a build with `CONFIG_MINIMALPAD_HOST_LIGHTS=n` still announces features and answers with only the bits it has: `0x09`, with profile layers and the dial on. A build with none of them answers with one byte, `0x00`, so a host can tell "no features" from a pad that does not know the question. Bit 0 promises the `&profile_layer` key as well as `SWITCH_PROFILE`, so a build with `CONFIG_MINIMALPAD_PROFILE_LAYER_BEHAVIOR=n` leaves it clear, though it still handles `SWITCH_PROFILE`.
 
 ### The light payload
 
@@ -650,6 +652,8 @@ Firmware 0.8.0's layer and key lights, measured on 11 Oct 2026 the same way, tak
 
 Firmware 0.9.0's profile layers and the dial's save, measured on 12 Oct 2026 the same way (the Docker build of `minimalpad_with_studio`, with ZMK at the revision `config/west.yml` pins), take `minimalpad_with_studio` to 257,096 B flash and 82,214 B RAM. The v0.8.0 tag built the same way gives 255,056 B and 82,054 B, 48 B more flash than the figure above, which was taken before the last pairing fix. So 0.9.0 is 2,040 B more flash and 160 B more RAM. A build with `CONFIG_MINIMALPAD_HOST_LIGHTS=n` also links: 254,500 B flash and 81,062 B RAM. So does one with `CONFIG_MINIMALPAD_PROFILE_LAYER_BEHAVIOR=n`: 256,012 B flash and 82,134 B RAM.
 
+Firmware 0.10.0's dial direction, built the same way on 13 Dec 2026, takes `minimalpad_with_studio` to 257,452 B flash and 82,440 B RAM: 356 B more flash and 226 B more RAM than 0.9.0's figures above.
+
 ## Testing
 
 Flash a spare pad first, since the Studio build changes the layer count. The checklist is in the MinimalPad Studio for Mac repo, `.scratch/host-module/issues/01-test-on-a-pad.md`. Bluetooth Profile switching has passed. USB switching, USB fallback and the lighting cases remain to be run on hardware.
@@ -657,6 +661,22 @@ Flash a spare pad first, since the Studio build changes the layer count. The che
 The 0.8.0 checks for layer and key lights passed over USB on 11 Oct 2026, on the CI build of `54d402a`: the handshake (revision 6, layer and key lights), setting and reading back a key light and a layer light, each lighting the right LEDs, a key light on Default lasting through a restart, brightness, the idle fade, lights off, a host's `SHOW_PAD_LIGHTING` and the 3-second show after a Colour key. Two Bluetooth checks are still to run: that a whole-layer `SET_KEY_LIGHT` brings all six `KEY_LIGHTS_STATE` pages, and switching apps quickly while a colour is dragged. Their results go in the 0.8.0 pull request.
 
 The 0.9.0 checks passed on 12 Oct 2026. Over USB, on the CI build of `c074022`, with `minimalpadctl host`: the handshake (revision 7, profile layers, layer and key lights); `&profile_layer` bindings accepted and a bad Next refused; `SWITCH_PROFILE` confirmed with `change` host; Next and Go to swapping with `change` key; Hold for Default beginning and ending a hold; a toggled pad layer surviving Next and Go to; a hold released after another switch doing nothing; refusals with reason 1 (Default in a group) and 2 (no such layer); and coloured layers swapping with no flash of the pad's own lighting. Over Bluetooth, on the CI build of `868a936` (the code this release is built from), with MinimalPad Studio for Mac 0.6.0: Next layer on the dial press stepping through an app's layers, each in its own colour; the pad coming back to the layer used last, also after Studio restarts; adding, renaming and deleting layers with long names, which froze the pad before `aa2036b`; and Hold for Default. Still to run: a dial set right after a restart, and a hold interrupted by an app switch.
+
+## Dial direction
+
+Firmware 0.10.0 can flip the dial for the whole pad. Some EC11-style encoders have their A and B signals the other way round, so every turn reads backwards: right turns the volume down. Nothing in the wiring or the keymap is wrong, and swapping the pins in `minimalpad.overlay` would turn every other pad backwards, so it is a setting on each pad. This is protocol revision 8, announced by feature 3 of `FEATURES` ([Features](#features)).
+
+| ID | Name | Direction | Payload | Who may send it | Answer |
+| --- | --- | --- | --- | --- | --- |
+| `0x12` | `GET_DIAL_DIRECTION` | Mac to pad | none | Any host | `DIAL_DIRECTION_STATE` |
+| `0x13` | `SET_DIAL_DIRECTION` | Mac to pad | `flipped` u8: 0 as built, 1 the other way round | The active host | `DIAL_DIRECTION_STATE`, or `REJECTED` with reason 1 for a value above 1 |
+| `0x8D` | `DIAL_DIRECTION_STATE` | pad to Mac | `flipped` u8 | | Sent to the host that asked only |
+
+- **Off until set.** A pad that was never told otherwise reads its encoder as every firmware before 0.10.0 did.
+- **One place, every layer.** `&host_dial` flips the turn before it looks up the layer's dial, so it holds for every layer, every kind of dial value and both connections, without Studio running. `DIAL_STATE` does not change with it: `cw` is still what a clockwise turn of the knob does.
+- **Saved like a layer's dial**, 2 seconds after the last change and never before the settings have loaded ([above](#layer-and-key-lights)), as the setting `mp_dial/flip`, 1 byte. A pad that is not flipped has no entry. It stays through firmware updates. Erasing the pad's settings, as the settings-reset image and the bench test firmware do, puts it back to 0. Firmware before 0.10.0 refuses the entry with a logged error and starts as usual.
+
+**Not yet tried on a pad.**
 
 ## Building locally
 

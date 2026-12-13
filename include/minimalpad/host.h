@@ -84,7 +84,7 @@ void mp_host_reader_reset(struct mp_host_reader *reader);
 /*
  * Command handlers, host.c. frame.c calls them with a payload whose length
  * already matches the command's struct in mp_host_protocol.h (none for HELLO,
- * GET_STATE, GET_LIGHTING and GET_FEATURES). Replies go back through `from`.
+ * GET_STATE, GET_LIGHTING, GET_FEATURES and GET_DIAL_DIRECTION). Replies go back through `from`.
  */
 void mp_host_handle_hello(const struct mp_host_transport *from, const uint8_t *payload);
 void mp_host_handle_set_profile(const struct mp_host_transport *from, const uint8_t *payload);
@@ -103,6 +103,16 @@ void mp_host_handle_get_features(const struct mp_host_transport *from, const uin
 bool mp_host_dial_resolve(uint8_t answering_layer, bool clockwise, uint32_t *value);
 void mp_host_handle_set_dial(const struct mp_host_transport *from, const uint8_t *payload);
 void mp_host_handle_get_dial(const struct mp_host_transport *from, const uint8_t *payload);
+/*
+ * Whether the pad's encoder turns the other way round, so a turn it reports as
+ * clockwise is a counter-clockwise one. One setting for the whole pad. Safe from
+ * any thread.
+ */
+bool mp_host_dial_flipped(void);
+void mp_host_handle_set_dial_direction(const struct mp_host_transport *from,
+                                       const uint8_t *payload);
+void mp_host_handle_get_dial_direction(const struct mp_host_transport *from,
+                                       const uint8_t *payload);
 /* src/host/lighting.c, built with CONFIG_MINIMALPAD_HOST_LIGHTING. */
 void mp_host_handle_get_lighting(const struct mp_host_transport *from, const uint8_t *payload);
 void mp_host_handle_set_lighting(const struct mp_host_transport *from, const uint8_t *payload);
