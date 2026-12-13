@@ -30,6 +30,16 @@ If the drive doesn't appear, try another cable or USB port, or press reset a lit
 
 If the pad still doesn't work after you install the firmware, see [Update the firmware](https://docs.minimalmacropad.com/firmware/update) in the docs.
 
+## If the dial turns the wrong way
+
+There is one firmware file for every MinimalPad, so you don't need a different download. Some dials are wired the other way round inside, and the pad has a setting for that:
+
+1. Connect your pad to MinimalPad Studio, on the web or on your Mac.
+2. Open **Dial**.
+3. Switch on **Flip dial direction** at the bottom.
+
+The dial then turns the right way on every layer. The pad remembers it, also after a firmware update. It needs firmware 0.10.0 or newer.
+
 ## For developers
 
 - [The host module](docs/host-module.md): how MinimalPad Studio for Mac switches profiles on the pad
