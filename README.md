@@ -4,7 +4,7 @@
 
 ZMK firmware for the MinimalPad macropad. Get the latest version for your pad here.
 
-**Firmware version: 0.9.0.** What changed is in [CHANGELOG.md](CHANGELOG.md).
+**Firmware version: 0.10.0.** What changed is in [CHANGELOG.md](CHANGELOG.md).
 
 - **Website:** [minimalmacropad.com](https://minimalmacropad.com)
 - **MinimalPad Studio, web version:** [studio.minimalmacropad.com](https://studio.minimalmacropad.com), in Chrome or Edge
@@ -29,6 +29,16 @@ By hand, on any computer:
 If the drive doesn't appear, try another cable or USB port, or press reset a little faster or slower. If you pressed reset twice by accident, press it once to restart the pad. If the lights stay off after the update, switch them on once: hold the bottom-right key and press the knob.
 
 If the pad still doesn't work after you install the firmware, see [Update the firmware](https://docs.minimalmacropad.com/firmware/update) in the docs.
+
+## If the dial turns the wrong way
+
+There is one firmware file for every MinimalPad, so you don't need a different download. Some dials are wired the other way round inside, and the pad has a setting for that:
+
+1. Connect your pad to MinimalPad Studio, on the web or on your Mac.
+2. Open **Dial**.
+3. Switch on **Flip dial direction** at the bottom.
+
+The dial then turns the right way on every layer. The pad remembers it, also after a firmware update. It needs firmware 0.10.0 or newer.
 
 ## For developers
 

@@ -70,9 +70,9 @@ static size_t switch_profile_len(const uint8_t *payload) {
  * to the spec's numbers, so a header that drifts from the spec fails the build
  * instead of every frame on the pad.
  *
- * HELLO, GET_STATE, GET_DIAL, GET_LIGHTING, GET_FEATURES, GET_LAYER_LIGHT and
- * GET_KEY_LIGHTS change nothing, so any bonded host gets an answer
- * (host-protocol.md, "Which host is in charge").
+ * HELLO, GET_STATE, GET_DIAL, GET_DIAL_DIRECTION, GET_LIGHTING, GET_FEATURES,
+ * GET_LAYER_LIGHT and GET_KEY_LIGHTS change nothing, so any bonded host gets an
+ * answer (host-protocol.md, "Which host is in charge").
  */
 static const struct command commands[] = {
     {MP_CMD_HELLO, 0, false, mp_host_handle_hello},
@@ -90,6 +90,9 @@ static const struct command commands[] = {
 #if IS_ENABLED(CONFIG_MINIMALPAD_HOST_DIAL)
     {MP_CMD_SET_DIAL, sizeof(struct mp_set_dial), true, mp_host_handle_set_dial},
     {MP_CMD_GET_DIAL, sizeof(struct mp_get_dial), false, mp_host_handle_get_dial},
+    {MP_CMD_GET_DIAL_DIRECTION, 0, false, mp_host_handle_get_dial_direction},
+    {MP_CMD_SET_DIAL_DIRECTION, sizeof(struct mp_set_dial_direction), true,
+     mp_host_handle_set_dial_direction},
 #endif
 #if IS_ENABLED(CONFIG_MINIMALPAD_HOST_LIGHTING)
     {MP_CMD_GET_LIGHTING, 0, false, mp_host_handle_get_lighting},

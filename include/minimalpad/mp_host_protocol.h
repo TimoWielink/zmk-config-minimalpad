@@ -52,8 +52,11 @@
  * 7: several layers for one profile, behind MP_FEATURE_PROFILE_LAYERS:
  *    SWITCH_PROFILE, which tells the pad the layers of the profile it holds, and
  *    STATE grew mp_state_event.change. The &profile_layer behavior moves between
- *    the layers on the pad itself. */
-#define MP_HOST_PROTOCOL_VERSION 7
+ *    the layers on the pad itself.
+ * 8: GET_DIAL_DIRECTION, SET_DIAL_DIRECTION and DIAL_DIRECTION_STATE, which flip
+ *    the whole dial for an encoder wired the other way round, behind
+ *    MP_FEATURE_DIAL_DIRECTION. */
+#define MP_HOST_PROTOCOL_VERSION 8
 
 /* A frame never exceeds this, so it fits the smallest negotiated ATT MTU
  * (23 bytes, less 3 for the ATT header) without chunking. */
@@ -90,6 +93,8 @@ enum mp_host_command {
 	MP_CMD_SHOW_PAD_LIGHTING = 0x0F,
 	MP_CMD_SET_KEY_LIGHT = 0x10,
 	MP_CMD_GET_KEY_LIGHTS = 0x11,
+	MP_CMD_GET_DIAL_DIRECTION = 0x12,
+	MP_CMD_SET_DIAL_DIRECTION = 0x13,
 };
 
 /* Events, pad to host. */
@@ -106,6 +111,7 @@ enum mp_host_event {
 	MP_EVT_FEATURES = 0x8A,
 	MP_EVT_LAYER_LIGHT_STATE = 0x8B,
 	MP_EVT_KEY_LIGHTS_STATE = 0x8C,
+	MP_EVT_DIAL_DIRECTION_STATE = 0x8D,
 };
 
 /* Guards MP_CMD_ENTER_BOOTLOADER, so a stray frame cannot reboot a pad. */
@@ -153,10 +159,13 @@ enum mp_host_event {
  *   the &profile_layer behavior too: the bit promises the key.
  * - LAYER_LIGHTS: SET_LAYER_LIGHT, GET_LAYER_LIGHT, LAYER_LIGHT_STATE and
  *   SHOW_PAD_LIGHTING.
- * - KEY_LIGHTS: SET_KEY_LIGHT, GET_KEY_LIGHTS and KEY_LIGHTS_STATE. */
+ * - KEY_LIGHTS: SET_KEY_LIGHT, GET_KEY_LIGHTS and KEY_LIGHTS_STATE.
+ * - DIAL_DIRECTION: SET_DIAL_DIRECTION, GET_DIAL_DIRECTION and
+ *   DIAL_DIRECTION_STATE. Set by firmware 0.10.0. */
 #define MP_FEATURE_PROFILE_LAYERS 0 /* SWITCH_PROFILE, &profile_layer and STATE's change */
 #define MP_FEATURE_LAYER_LIGHTS 1
 #define MP_FEATURE_KEY_LIGHTS 2
+#define MP_FEATURE_DIAL_DIRECTION 3
 
 /* Profile layers (host-protocol.md, "Profile layers"): a profile can have several
  * layers, and the pad moves between them itself. SWITCH_PROFILE hands the pad the
@@ -372,6 +381,16 @@ struct mp_get_dial {
 	uint8_t layer_id;
 } __packed;
 
+/* MP_CMD_SET_DIAL_DIRECTION: which way round the pad reads its encoder, for the
+ * whole pad and so for every layer's dial. Some EC11 encoders have A and B the
+ * other way round, and turn every dial backwards. Kept on the pad until changed,
+ * and 0 until set. The pad answers with DIAL_DIRECTION_STATE. A flipped above 1
+ * is out of range. Only the active host may send it. GET_DIAL_DIRECTION has no
+ * payload. 1 byte of payload. */
+struct mp_set_dial_direction {
+	uint8_t flipped; /* 0 as built, 1 the other way round */
+} __packed;
+
 /* MP_CMD_SET_LIGHTING: changes the pad's own lighting, which it saves as it
  * saves a change made with its lighting keys. Only the active host may send it,
  * and it arms no fallback. The pad answers every host listening with
@@ -519,6 +538,15 @@ struct mp_dial_state {
 	uint32_t ccw;
 	uint8_t keymap_source; /* where it would come from with nothing set: _KEYMAP,
 				* _BELOW or _FIXED, so a host knows what clearing does */
+} __packed;
+
+/* MP_EVT_DIAL_DIRECTION_STATE: the answer to SET_DIAL_DIRECTION and
+ * GET_DIAL_DIRECTION, sent only to the host that asked. DIAL_STATE does not
+ * change with it: cw is still what a clockwise turn of the knob does. 1 byte of
+ * payload; a later revision adds fields to the end, so a host reads this one and
+ * ignores what trails it. */
+struct mp_dial_direction_state {
+	uint8_t flipped; /* 0 as built, 1 the other way round */
 } __packed;
 
 /* MP_EVT_LIGHTING_STATE: the pad's own lighting. The answer to GET_LIGHTING,

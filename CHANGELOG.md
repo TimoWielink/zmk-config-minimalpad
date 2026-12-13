@@ -2,6 +2,12 @@
 
 What changed in each version of the MinimalPad firmware. How versions are numbered and released is in [docs/releasing.md](docs/releasing.md). A version's section here becomes the description of its GitHub Release, so write it for the people who will flash it.
 
+## 0.10.0
+
+- You can flip the dial's direction. Some dials are wired the other way round inside, so turning right does what turning left should. In MinimalPad Studio, from its next release on the Mac and on the web, switch on **Flip dial direction** and every layer's dial turns the right way.
+- The pad keeps the setting, so it works without Studio, on any computer, and stays through firmware updates. It's off until you switch it on.
+- Nothing else changes: your keys, layers, profiles, dial and lights are as you left them, and you don't need to pair the pad again. An older Studio works as it always did.
+
 ## 0.9.0
 
 - An app can have several layers, and the pad switches between them by itself. In MinimalPad Studio for Mac, from its next release, give an app a second layer, such as one for rating and one for editing in Lightroom, then put a key on each to move between them: **Next layer** steps through the app's layers and wraps round, **Go to** jumps to one of them, and **Hold for** shows one for as long as you hold the key. Studio tells the pad which layers belong to the app in front, and the keys do the rest on the pad, so a switch is instant and doesn't wait for the Mac or a slow Bluetooth link.

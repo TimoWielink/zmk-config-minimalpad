@@ -842,6 +842,10 @@ uint8_t mp_host_features(void) {
         features |= BIT(MP_FEATURE_LAYER_LIGHTS) | BIT(MP_FEATURE_KEY_LIGHTS);
     }
 
+    if (IS_ENABLED(CONFIG_MINIMALPAD_HOST_DIAL)) {
+        features |= BIT(MP_FEATURE_DIAL_DIRECTION);
+    }
+
     return features;
 }
 

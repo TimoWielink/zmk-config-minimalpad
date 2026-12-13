@@ -13,6 +13,11 @@
  * to the layer below. src/behaviors/host_dial.c asks mp_host_dial_resolve()
  * which value a turn gets.
  *
+ * The direction of the whole dial is kept here too. Some EC11 encoders have A
+ * and B the other way round, so every turn reads backwards. SET_DIAL_DIRECTION
+ * flips the dial for all layers at once, and is saved the same way, as
+ * mp_dial/flip (host-protocol.md, "Dial direction").
+ *
  * Threading: commands, sensor events and the save run on the system work queue,
  * and the settings load on the thread that loads them. So every read and write
  * of the tables below is under dial_lock, kept short: nothing is saved or sent
@@ -42,12 +47,20 @@ LOG_MODULE_DECLARE(minimalpad_host, CONFIG_MINIMALPAD_HOST_LOG_LEVEL);
 BUILD_ASSERT(sizeof(struct mp_set_dial) == 10, "SET_DIAL carries 10 payload bytes");
 BUILD_ASSERT(sizeof(struct mp_get_dial) == 1, "GET_DIAL carries 1 payload byte");
 BUILD_ASSERT(sizeof(struct mp_dial_state) == 11, "DIAL_STATE carries 11 payload bytes");
+BUILD_ASSERT(sizeof(struct mp_set_dial_direction) == 1,
+             "SET_DIAL_DIRECTION carries 1 payload byte");
+BUILD_ASSERT(sizeof(struct mp_dial_direction_state) == 1,
+             "DIAL_DIRECTION_STATE carries 1 payload byte");
 BUILD_ASSERT(DIAL_SCROLL_RIGHT == ((MP_DIAL_PAGE_SCROLL << 16) | MP_DIAL_SCROLL_RIGHT),
              "dt-bindings/minimalpad/dial.h matches the protocol");
 BUILD_ASSERT(DIAL_LIGHTS_SLOWER == ((MP_DIAL_PAGE_LIGHTS << 16) | MP_DIAL_LIGHTS_SLOWER),
              "dt-bindings/minimalpad/dial.h matches the protocol");
 
 #define SETTINGS_PREFIX "mp_dial"
+
+/* The dial's direction, beside the layers' entries, which are named by number. */
+#define FLIP_KEY "flip"
+#define FLIP_SETTING SETTINGS_PREFIX "/" FLIP_KEY
 
 /* host-protocol.md, "Saving and clearing": saved once changes have stopped for this long. */
 #define SAVE_DELAY_MS 2000
@@ -98,6 +111,19 @@ static bool is_set[ZMK_KEYMAP_LAYERS_LEN];
 
 /* Layers whose dial changed since the last save, by bit of layer id, under dial_lock. */
 static uint32_t dirty_dials;
+
+/* The direction set with SET_DIAL_DIRECTION, and whether it changed since the last save, under
+ * dial_lock. */
+static bool flipped;
+static bool dirty_flip;
+
+bool mp_host_dial_flipped(void) {
+    k_spinlock_key_t key = k_spin_lock(&dial_lock);
+    const bool value = flipped;
+    k_spin_unlock(&dial_lock, key);
+
+    return value;
+}
 
 /* host-protocol.md, "Dial values": a key, a scroll, a lighting step, or nothing. */
 static bool dial_value_valid(uint32_t value) {
@@ -217,18 +243,32 @@ static void save_dial(uint8_t layer_id) {
     }
 }
 
+static void save_flip(void) {
+    const uint8_t value = mp_host_dial_flipped();
+
+    // The direction the pad is built with has no entry.
+    const int err =
+        value ? settings_save_one(FLIP_SETTING, &value, sizeof(value)) : settings_delete(FLIP_SETTING);
+    if (err) {
+        LOG_ERR("Could not save the dial's direction (%d)", err);
+    }
+}
+
 static void dial_save(struct k_work *work);
 
 static K_WORK_DELAYABLE_DEFINE(dial_save_work, dial_save);
 
 static void dial_save(struct k_work *work) {
     uint32_t layers = 0;
+    bool direction = false;
 
     k_spinlock_key_t key = k_spin_lock(&dial_lock);
     const bool loaded = dials_loaded;
     if (loaded) {
         layers = dirty_dials;
         dirty_dials = 0;
+        direction = dirty_flip;
+        dirty_flip = false;
     }
     k_spin_unlock(&dial_lock, key);
 
@@ -242,6 +282,10 @@ static void dial_save(struct k_work *work) {
         if (layers & BIT(id)) {
             save_dial(id);
         }
+    }
+
+    if (direction) {
+        save_flip();
     }
 }
 
@@ -326,10 +370,73 @@ void mp_host_handle_get_dial(const struct mp_host_transport *from, const uint8_t
     send_dial_state(from, cmd.layer_id);
 }
 
+static void send_dial_direction(const struct mp_host_transport *to) {
+    const struct mp_dial_direction_state state = {.flipped = mp_host_dial_flipped()};
+
+    mp_host_reply(to, MP_EVT_DIAL_DIRECTION_STATE, &state, sizeof(state));
+}
+
+void mp_host_handle_set_dial_direction(const struct mp_host_transport *from,
+                                       const uint8_t *payload) {
+    struct mp_set_dial_direction cmd;
+    memcpy(&cmd, payload, sizeof(cmd));
+
+    if (cmd.flipped > 1) {
+        LOG_WRN("Rejecting SET_DIAL_DIRECTION with %d", cmd.flipped);
+        mp_host_reject(from, MP_CMD_SET_DIAL_DIRECTION, MP_REJECTED_OUT_OF_RANGE);
+        return;
+    }
+
+    const bool value = cmd.flipped;
+
+    k_spinlock_key_t key = k_spin_lock(&dial_lock);
+    const bool changed = value != flipped;
+    flipped = value;
+    if (changed) {
+        dirty_flip = true;
+    }
+    k_spin_unlock(&dial_lock, key);
+
+    if (changed) {
+        schedule_save();
+    }
+
+    send_dial_direction(from);
+}
+
+void mp_host_handle_get_dial_direction(const struct mp_host_transport *from,
+                                       const uint8_t *payload) {
+    ARG_UNUSED(payload);
+
+    send_dial_direction(from);
+}
+
 #if IS_ENABLED(CONFIG_SETTINGS)
+
+static int flip_settings_set(size_t len, settings_read_cb read_cb, void *cb_arg) {
+    uint8_t value;
+    if (len != sizeof(value)) {
+        return -EINVAL;
+    }
+
+    const int err = read_cb(cb_arg, &value, sizeof(value));
+    if (err <= 0) {
+        return err < 0 ? err : -EINVAL;
+    }
+
+    k_spinlock_key_t key = k_spin_lock(&dial_lock);
+    flipped = value == 1;
+    k_spin_unlock(&dial_lock, key);
+    return 0;
+}
 
 static int dial_settings_set(const char *name, size_t len, settings_read_cb read_cb,
                              void *cb_arg) {
+    const char *next;
+    if (settings_name_steq(name, FLIP_KEY, &next) && !next) {
+        return flip_settings_set(len, read_cb, cb_arg);
+    }
+
     char *end;
     const long layer_id = strtol(name, &end, 10);
 
@@ -375,7 +482,7 @@ static int dial_settings_set(const char *name, size_t len, settings_read_cb read
 static int dial_settings_commit(void) {
     k_spinlock_key_t key = k_spin_lock(&dial_lock);
     dials_loaded = true;
-    const bool dirty = dirty_dials != 0;
+    const bool dirty = dirty_dials != 0 || dirty_flip;
     k_spin_unlock(&dial_lock, key);
 
     if (dirty) {
